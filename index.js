@@ -59,7 +59,7 @@ class JD_TextEditor {
 		this.editorArea.style.minHeight = this.textarea.offsetHeight + 'px';
 
 		this.editorArea.innerHTML = this.textarea.value;
-		this.editorArea.innerHTML = this.setURLs();
+		this.setURLs();
 
 		this.textarea.parentNode.insertBefore(this.editorArea, this.textarea);
 
@@ -119,6 +119,14 @@ class JD_TextEditor {
 
 				const buttonListener = btn.querySelector('[data-button]');
 				if (buttonListener) {
+					buttonListener.addEventListener('mousedown', (e) => {
+						const selection = window.getSelection();
+						if (e.button === 0 && selection && selection.rangeCount &&
+							this.editorArea.contains(selection.anchorNode) &&
+							this.editorArea.contains(selection.focusNode)) {
+							e.preventDefault();
+						}
+					}, false);
 					buttonListener.addEventListener('click', (e) => {
 						e.preventDefault();
 
@@ -130,7 +138,7 @@ class JD_TextEditor {
 						}
 
 						if (this.baseURL) {
-							this.editorArea.innerHTML = this.setURLs();
+							this.setURLs();
 							this.textarea.value = this.reverseURLs();
 						}
 						else {
@@ -146,7 +154,18 @@ class JD_TextEditor {
 	}
 
 	setURLs() {
-		return this.editorArea.innerHTML.replace(new RegExp('(src|href)="((?!http|https|ftp|//)[^"]+)"', 'gi'), '$1="' + this.baseURL + '$2"');
+		// Update attributes without replacing the selected DOM nodes.
+		if (this.baseURL) {
+			this.editorArea.querySelectorAll('[src], [href]').forEach((element) => {
+				['src', 'href'].forEach((attribute) => {
+					const value = element.getAttribute(attribute);
+					if (value && !/^(http|https|ftp|\/\/)/i.test(value)) {
+						element.setAttribute(attribute, this.baseURL + value);
+					}
+				});
+			});
+		}
+		return this.editorArea.innerHTML;
 	}
 
 	reverseURLs() {
