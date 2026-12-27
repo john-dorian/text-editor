@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>Toolbar selection regression</title>
+	<style>
+		.editor { border: 1px solid #aaa; padding: 1rem; }
+		[hidden] { display: none; }
+	</style>
+</head>
+<body>
+	<h1>Toolbar selection regression</h1>
+	<p>Select “bravo”, then click Bold and Italic in order using the formatting toolbar. The word should stay selected after each click and have both styles. Repeat in the second editor; its stored textarea value should still contain the relative link.</p>
+	<h2>Without base URL</h2>
+	<textarea id="plain" data-jd-text-editor class="editor">Alpha bravo charlie &lt;a href="docs"&gt;link&lt;/a&gt;</textarea>
+	<h2>With base URL</h2>
+	<textarea id="with-base" data-jd-text-editor data-base-url="https://example.test/" class="editor">Alpha bravo charlie &lt;a href="docs"&gt;link&lt;/a&gt;</textarea>
+	<button type="button" id="run">Run regression checks</button>
+	<pre id="result"></pre>
+	<script src="../index.js"></script>
+	<script>
+		document.getElementById('run').addEventListener('click', () => {
+			const lines = [];
+			const check = (condition, message) => {
+				lines.push((condition ? 'PASS: ' : 'FAIL: ') + message);
+			};
+			['plain', 'with-base'].forEach((id) => {
+				const textarea = document.getElementById(id);
+				const editor = textarea.previousElementSibling;
+				const toolbar = editor.previousElementSibling;
+				editor.innerHTML = 'Alpha bravo charlie <a href="docs">link</a>';
+				editor.focus();
+				const selection = window.getSelection();
+				const range = document.createRange();
+				range.setStart(editor.firstChild, 6);
+				range.setEnd(editor.firstChild, 11);
+				selection.removeAllRanges();
+				selection.addRange(range);
+
+				const bold = toolbar.querySelector('[data-icon="format_bold"]');
+				const italic = toolbar.querySelector('[data-icon="format_italic"]');
+				const down = new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true });
+				bold.dispatchEvent(down);
+				check(down.defaultPrevented, id + ': mouse down preserves editor focus');
+				bold.click();
+				check(selection.toString() === 'bravo', id + ': selection after bold');
+				italic.click();
+				check(selection.toString() === 'bravo', id + ': selection after italic');
+				check(!!editor.querySelector('b i, i b, strong em, em strong'), id + ': both styles applied');
+				check(textarea.value.includes('href="docs"'), id + ': textarea retains relative URL');
+				if (id === 'with-base') {
+					check(editor.querySelector('a').getAttribute('href') === 'https://example.test/docs', id + ': display link resolves with base URL');
+				}
+			});
+			const plain = document.getElementById('plain').previousElementSibling;
+			const unrelated = plain.previousElementSibling.querySelector('[data-icon="format_bold"]');
+			const down = new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true });
+			unrelated.dispatchEvent(down);
+			check(!down.defaultPrevented, 'other editor toolbar does not suppress mouse focus');
+			document.getElementById('result').textContent = lines.join('\n');
+		});
+	</script>
+</body>
+</html>
